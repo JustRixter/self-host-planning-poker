@@ -33,6 +33,9 @@ export class CurrentGameService {
   private mcpAvailableSubject = new BehaviorSubject<boolean>(false);
   private agentActivitySubject = new Subject<AgentActivity>();
 
+  /** An AI agent has just finished the session: the info that follows says so to the players */
+  private finishedByAgent = false;
+
   /** The game we are in: after a lost connection, we have to join it again */
   private gameId?: string;
   /** The card we have picked, to pick it again after rejoining */
@@ -68,8 +71,10 @@ export class CurrentGameService {
       }
       if (info.finished && previous && !previous.finished) {
         this.lastPick = null; // the cards were put away
-        this.toastService.show(this.transloco.translate('finishSession.finishedToast'));
+        const toast = this.finishedByAgent ? 'finishedByAgentToast' : 'finishedToast';
+        this.toastService.show(this.transloco.translate(`finishSession.${toast}`));
       }
+      this.finishedByAgent = false;
       this.infoSubject.next(info);
     });
     // A finished game was deleted, by a player or an AI agent: there is nothing left to show
@@ -78,7 +83,11 @@ export class CurrentGameService {
       this.toastService.show(this.transloco.translate('sessionResults.deletedToast'));
       this.router.navigateByUrl('/');
     });
-    this.socket.on('agent_activity', (activity: AgentActivity) => this.agentActivitySubject.next(activity));
+    // The server sends the activity of an agent before the info it changed
+    this.socket.on('agent_activity', (activity: AgentActivity) => {
+      this.finishedByAgent = activity.action === 'finished';
+      this.agentActivitySubject.next(activity);
+    });
     this.socket.on('new_game', () => {
       this.lastPick = null;
       this.newGameSubject.next();

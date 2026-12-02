@@ -4,6 +4,7 @@ import secrets
 import sys
 import uuid
 from datetime import timedelta
+from typing import Optional
 from urllib.parse import urlparse
 
 from flask import Flask, request, session, render_template, jsonify
@@ -74,10 +75,14 @@ def agent_link(room_id: str, key: str) -> str:
     return f'{room_link(room_id)}?agent={key}'
 
 
-def notify_room(room_id: str, info: dict, activity: dict) -> None:
-    """Tells the players of a room that an AI agent changed its stories"""
-    socketio.emit('info', info, to=room_id)
+def notify_room(room_id: str, info: dict, activity: dict, state: Optional[dict] = None) -> None:
+    """Tells the players of a room that an AI agent changed its stories (or the hands, when it finishes the session).
+
+    The activity goes first, so that the players know who made the change when the new info arrives."""
     socketio.emit('agent_activity', activity, to=room_id)
+    if state is not None:
+        socketio.emit('state', state, to=room_id)
+    socketio.emit('info', info, to=room_id)
 
 
 def create_game(name: str, deck: str) -> str:

@@ -23,7 +23,7 @@ export interface GameInfo {
 
 /** What an AI agent changed in the stories of the game */
 export interface AgentActivity {
-  action: 'added' | 'updated' | 'moved' | 'requeued' | 'deleted' | 'cleared';
+  action: 'added' | 'updated' | 'moved' | 'requeued' | 'deleted' | 'cleared' | 'finished';
   count?: number;
   story?: string;
 }

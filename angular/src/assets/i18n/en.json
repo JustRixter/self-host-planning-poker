@@ -164,7 +164,8 @@
     "moved": "An AI agent reordered the backlog",
     "requeued": "An AI agent put {{story}} back in the backlog",
     "deleted": "An AI agent deleted {{story}}",
-    "cleared": "An AI agent cleared the backlog"
+    "cleared": "An AI agent cleared the backlog",
+    "finished": "An AI agent finished the session"
   },
   "finishSession": {
     "title": "Finish the session?",
@@ -174,7 +175,8 @@
     "notEstimated": "Stories of the backlog not estimated: {{count}}. They stay in the list as not estimated.",
     "agentNotice": "AI agents let in this room see that the session is finished and can read the final estimates, to write them back to your tracker.",
     "confirm": "Finish the session",
-    "finishedToast": "The session is finished: the estimates are final."
+    "finishedToast": "The session is finished: the estimates are final.",
+    "finishedByAgentToast": "An AI agent finished the session: the estimates are final."
   },
   "sessionResults": {
     "finished": "Finished",

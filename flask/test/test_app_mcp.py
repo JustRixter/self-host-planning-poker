@@ -52,7 +52,7 @@ class McpTestCase(unittest.TestCase):
                          '2025-11-25')
         self.assertEqual(self.rpc('notifications/initialized', message_id=None).status_code, 202)
         tools = {tool['name'] for tool in self.rpc('tools/list').get_json()['result']['tools']}
-        self.assertTrue({'get_room', 'list_stories', 'add_to_backlog', 'export_stories'} <= tools)
+        self.assertTrue({'get_room', 'list_stories', 'add_to_backlog', 'export_stories', 'finish_session', 'delete_room'} <= tools)
         self.assertEqual(self.rpc('ping').get_json()['result'], {})
 
     def test_protocol_errors(self):
@@ -311,6 +311,36 @@ class McpTestCase(unittest.TestCase):
         self.assertIn('session is finished', refused['content'][0]['text'])
         self.assertTrue(self.call('requeue_story', id=1)['isError'])
 
+        alice.disconnect()
+
+    def test_an_agent_finishes_the_session(self):
+        self.call('add_to_backlog', stories=[{'name': 'Login', 'ref': 'ABC-1'}, {'name': 'Export', 'ref': 'ABC-2'}])
+        alice, _ = self.player('Alice')
+        alice.emit('pick_card', {'card': 5})
+        alice.emit('reveal_cards')
+        alice.emit('end_turn')
+        alice.emit('pick_card', {'card': 3})
+        alice.get_received()
+
+        done = self.call('finish_session')['structuredContent']
+        self.assertTrue(done['finished'])
+        self.assertTrue(done['finished_at'].endswith('Z'))
+        self.assertEqual([(story['ref'], story['estimate']) for story in done['stories']], [('ABC-1', 5)])
+        self.assertEqual([story['ref'] for story in done['not_estimated']], ['ABC-2'])
+        self.assertEqual(done['total'], 5)
+
+        received = alice.get_received()
+        self.assertEqual([message['name'] for message in received], ['agent_activity', 'state', 'info'],
+                         'the players learn who finished it before they see the results')
+        self.assertEqual(received[0]['args'][0], {'action': 'finished'})
+        self.assertFalse(any(player.get('hasPicked') for player in received[1]['args'][0].values()))
+        self.assertTrue(received[2]['args'][0]['finished'])
+        self.assertTrue(self.call('get_room')['structuredContent']['finished'])
+        self.assertTrue(self.call('add_to_backlog', stories=[{'name': 'Late'}])['isError'])
+
+        again = self.call('finish_session')['structuredContent']
+        self.assertEqual(again['finished_at'], done['finished_at'])
+        self.assertEqual(alice.get_received(), [], 'finishing again tells nobody')
         alice.disconnect()
 
     def test_only_a_finished_room_can_be_deleted_by_an_agent(self):
