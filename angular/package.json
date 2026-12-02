@@ -45,12 +45,12 @@
     "@angular/cli": "^22.0.0",
     "@angular/compiler-cli": "^22.0.0",
     "@eslint/js": "^9.39.5",
-    "@types/jasmine": "^7.0.0",
+    "@types/jasmine": "~4.6.0",
     "@types/qrcode": "^1.5.5",
     "angular-eslint": "^22.6.0",
     "eslint": "^9.0.0",
     "eslint-plugin-unused-imports": "^4.4.1",
-    "jasmine-core": "^7.0.2",
+    "jasmine-core": "~4.6.1",
     "karma": "^6.4.4",
     "karma-chrome-launcher": "^3.2.0",
     "karma-coverage": "^2.2.1",
@@ -59,5 +59,10 @@
     "purgecss-webpack-plugin": "^8.0.0",
     "typescript": "~6.0.0",
     "typescript-eslint": "^8.72.1"
+  },
+  "overrides": {
+    "http-proxy-middleware": "^4.2.2",
+    "ws": "^8.23.1",
+    "terser": "^5.51.4"
   }
 }
