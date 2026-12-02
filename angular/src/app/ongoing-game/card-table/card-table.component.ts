@@ -34,8 +34,6 @@ export class CardTableComponent implements AfterViewInit, OnDestroy {
   compact = false;
 
   canReveal = true;
-  /** The session is finished: nobody votes anymore */
-  finished = false;
   deck?: Deck;
 
   @ViewChild('seats') private seats?: ElementRef<HTMLElement>;
@@ -48,7 +46,6 @@ export class CardTableComponent implements AfterViewInit, OnDestroy {
   private stateSubscription: Subscription;
   private revealedSubscription: Subscription;
   private deckSubscription: Subscription;
-  private finishedSubscription: Subscription;
 
   constructor(private currentGameService: CurrentGameService, private zone: NgZone, private host: ElementRef<HTMLElement>) {
     this.stateSubscription = this.currentGameService.state$
@@ -62,9 +59,6 @@ export class CardTableComponent implements AfterViewInit, OnDestroy {
 
     this.revealedSubscription = currentGameService.revealed$
     .subscribe((revealed: boolean) => this.canReveal = !revealed)
-
-    this.finishedSubscription = currentGameService.finished$
-    .subscribe((finished: boolean) => this.finished = finished);
   }
 
   ngAfterViewInit(): void {
@@ -143,6 +137,5 @@ export class CardTableComponent implements AfterViewInit, OnDestroy {
     this.stateSubscription.unsubscribe();
     this.revealedSubscription.unsubscribe();
     this.deckSubscription.unsubscribe();
-    this.finishedSubscription.unsubscribe();
   }
 }

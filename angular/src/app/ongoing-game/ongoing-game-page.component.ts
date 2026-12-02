@@ -10,6 +10,7 @@ import { CardTableComponent } from './card-table/card-table.component';
 import { StoriesPanelComponent } from './stories-panel/stories-panel.component';
 import { CurrentStoryComponent } from './current-story/current-story.component';
 import { AgentAccessComponent } from './agent-access/agent-access.component';
+import { SessionResultsComponent } from './session-results/session-results.component';
 import { NavPlayerInfoComponent } from '../navigation-bar/player-info/nav-player-info.component';
 import { NavGameInfoComponent } from '../navigation-bar/game-info/nav-game-info.component';
 import { NavGameNameComponent } from '../navigation-bar/game-name/nav-game-name.component';
@@ -31,7 +32,8 @@ import { ContainerComponent } from '../shared/container/container.component';
     CardTableComponent,
     CurrentStoryComponent,
     TurnSummaryComponent,
-    CardPickerComponent
+    CardPickerComponent,
+    SessionResultsComponent
 ]
 })
 export default class OngoingGamePageComponent implements OnDestroy {

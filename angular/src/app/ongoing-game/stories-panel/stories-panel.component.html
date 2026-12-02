@@ -1,24 +1,11 @@
 <section class="d-flex flex-column p-3 p-lg-4 stories" *transloco="let t; read 'stories'" aria-labelledby="stories-title">
   @if (view$ | async; as view) {
-    @if (view.finished) {
-      <div class="alert alert-secondary d-flex align-items-center gap-2 py-2 px-3 mb-3 small finished-banner" role="status">
-        <svg class="bi flex-shrink-0" width="1.25em" height="1.25em" fill="currentColor" aria-hidden="true"><use xlink:href="assets/bootstrap-icons.svg#lock"/></svg>
-        <span>
-          <span class="fw-semibold d-block">{{ t('finishedTitle') }}</span>
-          @if (view.finishedAt) {
-            {{ t('finishedAt', { date: formatDate(view.finishedAt) }) }}
-          }
-        </span>
-      </div>
-    }
     <!-- Backlog: the stories to estimate, the first one is estimated at the next reveal -->
     <div class="d-flex justify-content-between align-items-baseline mb-2">
-      <h2 id="backlog-title" class="fs-6 fw-semibold mb-0">{{ view.finished ? t('notEstimatedTitle') : t('backlogTitle') }}</h2>
+      <h2 id="backlog-title" class="fs-6 fw-semibold mb-0">{{ t('backlogTitle') }}</h2>
       <span class="d-flex align-items-baseline gap-2 text-muted small tabular">
         @if (view.backlog.length > 0) {
           {{ view.backlog.length === 1 ? t('countOne') : t('count', { count: view.backlog.length }) }}
-        }
-        @if (view.backlog.length > 0 && !view.finished) {
           <button type="button" class="btn btn-link btn-sm p-0 text-muted clear" (click)="clearBacklog()">{{ t('clear') }}</button>
         }
       </span>
@@ -27,9 +14,9 @@
     @if (view.backlog.length > 0) {
       <ol class="list-unstyled mb-2 story-list backlog-list" aria-labelledby="backlog-title">
         @for (story of view.backlog; track story.id; let i = $index, first = $first, last = $last) {
-          <li class="story d-flex align-items-center gap-1" [class.next]="first && !view.finished">
+          <li class="story d-flex align-items-center gap-1" [class.next]="first">
             <span class="text-muted text-end flex-shrink-0 index tabular small">
-              @if (first && !view.finished) {
+              @if (first) {
                 <svg class="bi text-success" width="1em" height="1em" fill="currentColor" role="img" [attr.aria-label]="t('next')">
                   <use xlink:href="assets/bootstrap-icons.svg#play-fill"/>
                 </svg>
@@ -50,9 +37,7 @@
                      [placeholder]="t('unnamed', { number: i + 1 })"
                      [value]="story.name"
                      (change)="rename(story.id, $any($event.target).value)"
-                     (keyup.enter)="$any($event.target).blur()"
-                     [readonly]="view.finished">
-              @if (!view.finished) {
+                     (keyup.enter)="$any($event.target).blur()">
               <span class="d-flex flex-shrink-0 actions">
                 <button type="button" class="btn btn-sm action" [disabled]="first"
                         [attr.aria-label]="t('moveUp', { number: i + 1 })" (click)="move(story.id, i)">
@@ -67,14 +52,12 @@
                   <svg class="bi" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use xlink:href="assets/bootstrap-icons.svg#trash"/></svg>
                 </button>
               </span>
-              }
             </span>
           </li>
         }
       </ol>
     }
 
-    @if (!view.finished) {
     <form class="d-flex align-items-start gap-2 mb-4 add-form" (submit)="$event.preventDefault(); addStories()">
       <textarea class="form-control form-control-sm add-input" rows="1"
                 [attr.aria-label]="t('addLabel')"
@@ -88,9 +71,6 @@
         <svg class="bi" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use xlink:href="assets/bootstrap-icons.svg#plus-lg"/></svg>
       </button>
     </form>
-    } @else if (view.backlog.length > 0) {
-      <div class="mb-4"></div>
-    }
 
     <!-- Estimated stories: one is added each time the cards are revealed -->
     <div class="d-flex justify-content-between align-items-baseline mb-3 pt-3 border-top">
@@ -127,9 +107,7 @@
                      [placeholder]="t('unnamed', { number: i + 1 })"
                      [value]="story.name"
                      (change)="rename(story.id, $any($event.target).value)"
-                     (keyup.enter)="$any($event.target).blur()"
-                     [readonly]="view.finished">
-              @if (!view.finished) {
+                     (keyup.enter)="$any($event.target).blur()">
               <span class="d-flex flex-shrink-0 actions">
                 <button type="button" class="btn btn-sm action"
                         [attr.aria-label]="t('requeue', { number: i + 1 })" [title]="t('requeue', { number: i + 1 })"
@@ -142,12 +120,10 @@
                   <svg class="bi" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use xlink:href="assets/bootstrap-icons.svg#trash"/></svg>
                 </button>
               </span>
-              }
             </span>
             <select class="form-select form-select-sm story-estimate w-auto fw-semibold flex-shrink-0 tabular"
                     [attr.aria-label]="t('estimateLabel', { number: i + 1 })"
                     [title]="story.votes"
-                    [disabled]="view.finished"
                     (change)="setEstimate(story.id, $any($event.target).value)">
               @for (card of view.cards; track card.value) {
                 <option [value]="card.value" [selected]="card.value === story.estimate">{{ card.display }}</option>
@@ -172,13 +148,11 @@
       </div>
     }
 
-    @if (!view.finished) {
-      <div class="d-flex justify-content-end pt-3 mt-3 border-top">
-        <button type="button" class="btn btn-sm btn-outline-danger finish" (click)="finishSession(view)">
-          <svg class="bi" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use xlink:href="assets/bootstrap-icons.svg#flag"/></svg>
-          {{ t('finish') }}
-        </button>
-      </div>
-    }
+    <div class="d-flex justify-content-end pt-3 mt-3 border-top">
+      <button type="button" class="btn btn-sm btn-outline-danger" (click)="finishSession(view)">
+        <svg class="bi" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use xlink:href="assets/bootstrap-icons.svg#flag"/></svg>
+        {{ t('finish') }}
+      </button>
+    </div>
   }
 </section>

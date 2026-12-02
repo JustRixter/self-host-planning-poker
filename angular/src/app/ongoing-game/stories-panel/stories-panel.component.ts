@@ -29,9 +29,6 @@ interface StoriesView {
   total: number;
   /** Adding up t-shirt sizes makes no sense */
   showPoints: boolean;
-  /** The session is finished: the stories cannot change anymore */
-  finished: boolean;
-  finishedAt: Date | null;
   agentAccess: boolean;
 }
 
@@ -75,8 +72,6 @@ export class StoriesPanelComponent implements OnDestroy {
           cards: deck?.values ?? [],
           total: info?.total ?? 0,
           showPoints: !!deck && !deck.textValues,
-          finished: !!info?.finished,
-          finishedAt: info?.finishedAt ? new Date(info.finishedAt) : null,
           agentAccess: !!info?.agentAccess
         };
       })
@@ -110,7 +105,7 @@ export class StoriesPanelComponent implements OnDestroy {
     }
   }
 
-  /** Asks for a confirmation in a popup, then ends the session for everybody */
+  /** Asks for a confirmation in a popup, then ends the session for everybody: they all see the results */
   finishSession(view: StoriesView): void {
     const modalRef = this.modalService.open(FinishSessionModalComponent, { ariaLabelledBy: 'finish-session-title' });
     Object.assign(modalRef.componentInstance as FinishSessionModalComponent, {
@@ -124,11 +119,6 @@ export class StoriesPanelComponent implements OnDestroy {
       (confirmed) => confirmed && this.currentGameService.finishGame(),
       () => undefined // dismissed
     );
-  }
-
-  /** "2 Dec 2026, 15:30" in the language of the player */
-  formatDate(date: Date): string {
-    return date.toLocaleString(this.transloco.getActiveLang(), { dateStyle: 'medium', timeStyle: 'short' });
   }
 
   addStories(): void {

@@ -72,6 +72,12 @@ export class CurrentGameService {
       }
       this.infoSubject.next(info);
     });
+    // A finished game was deleted, by a player or an AI agent: there is nothing left to show
+    this.socket.on('game_deleted', () => {
+      this.leave();
+      this.toastService.show(this.transloco.translate('sessionResults.deletedToast'));
+      this.router.navigateByUrl('/');
+    });
     this.socket.on('agent_activity', (activity: AgentActivity) => this.agentActivitySubject.next(activity));
     this.socket.on('new_game', () => {
       this.lastPick = null;
@@ -319,6 +325,11 @@ export class CurrentGameService {
   /** Ends the session for everybody: the stories cannot change anymore */
   public finishGame(): void {
     this.socket.emit('finish_game', (response?: ErrorMessage) => this.handleError(response));
+  }
+
+  /** Deletes the finished game with its stories, for everybody */
+  public deleteGame(): void {
+    this.socket.emit('delete_game', (response?: ErrorMessage) => this.handleError(response));
   }
 
   public pickCard(cardValue: number | null): void {

@@ -89,7 +89,13 @@ def create_game(name: str, deck: str) -> str:
     return gm.create(name, deck)
 
 
-mcp = McpServer(gm, notify_room, room_link, create_game, sleep=socketio.sleep)
+def room_deleted(room_id: str) -> None:
+    """Tells the players of a room that it was deleted: they go back to the home page"""
+    socketio.emit('game_deleted', to=room_id)
+    socketio.close_room(room_id)
+
+
+mcp = McpServer(gm, notify_room, room_link, create_game, room_deleted)
 
 
 def mcp_request_refused():
@@ -340,14 +346,24 @@ def disable_agent_access():
 
 @socketio.event
 def finish_game():
-    """Ends the session: the stories cannot change anymore. AI agents waiting for it (wait_for_finish) get the
-    final estimates."""
+    """Ends the session: the stories cannot change anymore and the players see the results"""
     game_id = session['game_id']
 
     info, state = gm.finish(game_id)
     emit('state', state, to=game_id, json=True)
     emit('info', info, to=game_id, json=True)
     emit('new_game', to=game_id)
+
+
+@socketio.event
+def delete_game():
+    """Deletes a finished game with its stories, for every player"""
+    game_id = session['game_id']
+
+    gm.delete(game_id)
+    room_deleted(game_id)
+    session['player_id'] = None
+    session['game_id'] = None
 
 
 @socketio.event

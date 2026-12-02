@@ -18,14 +18,11 @@ export class CardPickerComponent implements OnDestroy {
   selectedCard?: CardValue;
   isSpectator = false;
   isGameRevealed = false;
-  /** The session is finished: nobody votes anymore */
-  isFinished = false;
 
   private deckSubscription: Subscription;
   private newGameSubscription: Subscription;
   private spectatorSubscription: Subscription;
   private gameRevealedSubscription: Subscription;
-  private finishedSubscription: Subscription;
 
   constructor(private currentGame: CurrentGameService,
               private userInfoService: UserInformationService) {
@@ -48,18 +45,10 @@ export class CardPickerComponent implements OnDestroy {
 
     this.gameRevealedSubscription = this.currentGame.revealed$
     .subscribe((revealed: boolean) => this.isGameRevealed = revealed);
-
-    this.finishedSubscription = this.currentGame.finished$
-    .subscribe((finished: boolean) => {
-      this.isFinished = finished;
-      if (finished) {
-        this.selectedCard = undefined;
-      }
-    });
   }
 
   selectCard(card: CardValue): void {
-    if (this.isSpectator || this.isGameRevealed || this.isFinished) {
+    if (this.isSpectator || this.isGameRevealed) {
       return;
     }
     if (this.selectedCard !== card) {
@@ -75,8 +64,6 @@ export class CardPickerComponent implements OnDestroy {
     this.deckSubscription.unsubscribe();
     this.newGameSubscription.unsubscribe();
     this.spectatorSubscription.unsubscribe();
-    this.gameRevealedSubscription.unsubscribe();
-    this.finishedSubscription.unsubscribe();
   }
 
 }

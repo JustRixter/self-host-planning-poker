@@ -1,5 +1,7 @@
 import unittest
 
+from gamestate.models import StoredGame, StoredStory
+
 from test.app_fixture import load_app
 
 
@@ -293,8 +295,6 @@ class McpTestCase(unittest.TestCase):
         alice.emit('pick_card', {'card': 5})
         alice.emit('reveal_cards')
 
-        waiting = self.call('wait_for_finish', timeout_seconds=0)['structuredContent']
-        self.assertEqual((waiting['finished'], waiting['estimated_count'], waiting['backlog_size']), (False, 1, 1))
         self.assertFalse(self.call('get_room')['structuredContent']['finished'])
 
         alice.get_received()
@@ -311,29 +311,38 @@ class McpTestCase(unittest.TestCase):
         self.assertIn('session is finished', refused['content'][0]['text'])
         self.assertTrue(self.call('requeue_story', id=1)['isError'])
 
-        done = self.call('wait_for_finish')['structuredContent']
-        self.assertTrue(done['finished'])
-        self.assertEqual([(story['ref'], story['estimate']) for story in done['stories']], [('ABC-1', 5)])
-        self.assertEqual([story['ref'] for story in done['not_estimated']], ['ABC-2'])
-        self.assertEqual(done['total'], 5)
         alice.disconnect()
 
-    def test_wait_for_finish_waits_until_the_players_finish(self):
-        sleeps = []
+    def test_only_a_finished_room_can_be_deleted_by_an_agent(self):
+        self.call('add_to_backlog', stories=[{'name': 'Login'}])
+        alice, _ = self.player('Alice')
+        refused = self.call('delete_room')
+        self.assertTrue(refused['isError'])
+        self.assertIn('Only a finished session', refused['content'][0]['text'])
 
-        def sleep(seconds):
-            sleeps.append(seconds)
-            if len(sleeps) == 3:
-                self.gm.finish(self.game_id)
+        self.gm.finish(self.game_id)
+        alice.get_received()
+        self.assertTrue(self.call('delete_room')['structuredContent']['deleted'])
+        self.assertIn('game_deleted', [message['name'] for message in alice.get_received()])
+        self.assertNotIn(self.game_id, self.gm.games)
+        self.assertEqual(StoredStory.select().where(StoredStory.game == self.game_id).count(), 0)
+        gone = self.call('get_room')
+        self.assertTrue(gone['isError'])
+        alice.disconnect()
 
-        previous = self.flask_app.mcp.sleep
-        self.flask_app.mcp.sleep = sleep
-        try:
-            self.assertTrue(self.call('wait_for_finish', timeout_seconds=30)['structuredContent']['finished'])
-        finally:
-            self.flask_app.mcp.sleep = previous
-        self.assertEqual(len(sleeps), 3)
-        self.assertTrue(self.call('wait_for_finish', timeout_seconds=99)['isError'])
+    def test_players_delete_a_finished_game(self):
+        alice, _ = self.player('Alice')
+        bob, _ = self.player('Bob')
+        self.assertEqual(alice.emit('delete_game', callback=True)['code'], 4013)
+        alice.emit('finish_game')
+        bob.get_received()
+        alice.emit('delete_game')
+        self.assertIn('game_deleted', [message['name'] for message in bob.get_received()])
+        self.assertIsNone(StoredGame.get_or_none(StoredGame.uuid == self.game_id))
+        self.assertEqual(alice.emit('join', {'game': self.game_id, 'name': 'Alice', 'spectator': False},
+                                    callback=True)['code'], 4004)
+        alice.disconnect()
+        bob.disconnect()
 
     def test_create_room_is_off_with_the_mcp_server(self):
         self.flask_app.mcp_enabled = False

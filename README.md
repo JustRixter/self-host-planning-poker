@@ -35,8 +35,10 @@ It features:
     The backlog and the estimated stories are stored in the database, so they survive restarts; changing the deck
     clears the estimated stories (estimates of different decks cannot be compared) but keeps the backlog.
   * Finishing the session: _Finish the session_ (under the stories) asks for a confirmation in a popup, then locks the
-    room for every player: nobody can vote, add stories or change the estimates anymore. The stories of the backlog
-    nobody estimated stay in the list as "Not estimated". AI agents learn it at once (see `wait_for_finish`).
+    room for every player: nobody can vote, add stories or change the estimates anymore, and the results take the whole
+    page instead of the table (every story with its estimate and every player's vote, the total, the stories nobody
+    estimated, "Copy all"). A finished session can then be deleted, with its stories and votes, from the results
+    page (after a confirmation) or by an AI agent (`delete_room`): its links stop working for every player.
   * Forgotten games are deleted: the ones nobody opened for two weeks (see `ROOM_RETENTION_DAYS`).
   * Translations _(inherited from the original project; new strings of this fork are English only and fall back to English)_
  
@@ -101,10 +103,11 @@ sessions), so that an AI agent such as Claude can read and prepare the stories o
 | `list_backlog` | Stories waiting to be estimated, in order |
 | `add_to_backlog` | Adds stories (`name`, optional `ref` such as `ABC-123` and `url`). Stories whose `ref` is already in the room are skipped |
 | `update_story`, `move_story`, `requeue_story`, `delete_story`, `clear_backlog` | Edit the stories, as the players can |
-| `wait_for_finish` | Waits (up to 55 seconds a call) until the players finish the session, then returns the final estimates and the stories nobody estimated |
+| `delete_room` | Deletes a room whose session is finished, with its stories and votes. Refused while the session goes on |
 | `export_stories` | The estimated stories as a Markdown table or CSV |
 
-Once the players finish the session, the tools that change the stories answer that the session is finished.
+Once the players finish the session, `get_room` says `finished` and the tools that change the stories answer that the
+session is finished.
 
 #### Who can use it
 
@@ -252,9 +255,7 @@ curl -s https://poker.example.com/mcp -H 'Content-Type: application/json' \
 
 Ask your agent, for instance: _"Create a room for sprint 43 with the unestimated issues of the current cycle"_ (or
 _"Add them to the room https://poker.example.com/game/…?agent=…"_), and after the session: _"Write the estimates of the room back to the
-issues"_. Or ask it to wait: _"When the team finishes the session, write the estimates back to the issues"_: the agent
-calls `wait_for_finish` (again and again, as each call waits less than a minute) and gets the final estimates as soon
-as a player finishes the session. The app never talks to your tracker: it keeps the `ref` and the `url` of each story, and the agent uses the
+issues"_. Once the estimates are in the tracker, it can delete the finished room: _"Delete the room"_. The app never talks to your tracker: it keeps the `ref` and the `url` of each story, and the agent uses the
 tracker's own tools.
 
 Requests sent by web pages of other sites are refused, and `MCP_ENABLED=false` turns the MCP server off.

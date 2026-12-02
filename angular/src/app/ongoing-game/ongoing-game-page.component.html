@@ -8,6 +8,10 @@
   </ng-container>
 
   <ng-container content>
+    @if (finished) {
+      <!-- Once the session is finished, the results take the whole page instead of the table -->
+      <shpp-session-results />
+    } @else {
     <div class="d-flex flex-column flex-lg-row flex-grow-1">
       <div class="d-flex flex-column flex-grow-1 main-column">
         <shpp-current-story />
@@ -15,8 +19,7 @@
         @if (showSummary) {
           <shpp-turn-summary class="dock" />
         }
-        <!-- Nobody votes once the session is finished -->
-        @if (!showSummary && !finished) {
+        @if (!showSummary) {
           <shpp-card-picker class="dock" />
         }
       </div>
@@ -25,5 +28,6 @@
         <shpp-agent-access />
       </div>
     </div>
+    }
   </ng-container>
 </shpp-container>

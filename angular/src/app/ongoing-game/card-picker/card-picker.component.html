@@ -4,7 +4,7 @@
     @for (card of deck.values; track card) {
       <shpp-pickable-card
         [cardValue]="card"
-        [disabled]="isSpectator || isGameRevealed || isFinished"
+        [disabled]="isSpectator || isGameRevealed"
         [selected]="selectedCard === card"
         (click)="selectCard(card)">
       </shpp-pickable-card>
