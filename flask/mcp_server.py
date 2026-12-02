@@ -29,8 +29,8 @@ estimate (the most picked card, the highest one on a tie) is recorded with every
 Typical uses: fill the backlog from an issue tracker with add_to_backlog (keep the issue key in `ref` and its link
 in `url`), then after the session read list_stories and write the estimates back to the tracker.
 Stories with a low agreement or far apart votes are worth discussing again: requeue_story puts one back on top.
-When the team is done, a player finishes the session: get_room then says `finished`, the estimates are final and the
-tools that change the stories answer that the session is finished. Once the estimates are written back to the tracker,
+When the team is done, a player finishes the session (or you, with finish_session, when the user asks): get_room then
+says `finished`, the estimates are final and the tools that change the stories answer that the session is finished. Once the estimates are written back to the tracker,
 delete_room deletes a finished room with its stories, if the user wants it: it cannot be undone."""
 
 ROOM_PROPERTY = {
@@ -125,6 +125,12 @@ TOOLS = [
           {'id': STORY_ID_PROPERTY}, ['id'], destructive=True, idempotent=True),
     _tool('clear_backlog', 'Clear the backlog',
           'Removes every story of the backlog. The estimated stories are kept.', destructive=True, idempotent=True),
+    _tool('finish_session', 'Finish the session',
+          'Ends the session for every player, as the "Finish the session" button of the room does: nobody can vote, '
+          'add stories or change the estimates anymore, and the players see the results. Returns the final estimated '
+          'stories, the total and the stories of the backlog nobody estimated. Only finish a session when the user '
+          'asks for it: it cannot be undone. Finishing a finished session changes nothing.',
+          destructive=True, idempotent=True),
     _tool('delete_room', 'Delete a finished room',
           'Deletes a room whose session is finished, with all its stories and votes, for every player: the links of '
           'the room stop working. Refused while the session goes on. Only delete a room when the user asks for it, '
@@ -160,10 +166,11 @@ def _integer(arguments: dict, name: str) -> int:
 
 
 class McpServer:
-    def __init__(self, gm: GameManager, notify: Callable[[str, dict, dict], None], room_link: Callable[[str], str],
+    def __init__(self, gm: GameManager, notify: Callable[..., None], room_link: Callable[[str], str],
                  create_game: Callable[[str, str], str], room_deleted: Callable[[str], None]):
-        """notify(room, info, activity) tells the players of a room that an agent changed its stories.
-        activity: {'action': str, 'count'?: int, 'story'?: str}.
+        """notify(room, info, activity, state=None) tells the players of a room that an agent changed its stories,
+        and sends them the state of the game too when it changed. activity: {'action': str, 'count'?: int,
+        'story'?: str}.
         create_game(name, deck) creates a game, within the limit of the games one address can create.
         room_deleted(room) tells the players of a room that it was deleted."""
         self.gm = gm
@@ -307,6 +314,20 @@ class McpServer:
         info = self.gm.clear_backlog(room)
         self.notify(room, info, {'action': 'cleared'})
         return {'room': room, 'backlog_size': 0}
+
+    def _tool_finish_session(self, room: str, _arguments: dict):
+        already_finished = self.gm.get_for_stories(room).is_finished()
+        info, state = self.gm.finish(room)
+        if not already_finished:
+            self.notify(room, info, {'action': 'finished'}, state)
+        game = self.gm.get_for_stories(room)
+        return {
+            'room': room,
+            'finished': True,
+            'finished_at': info['finishedAt'],
+            **stories_view(game),
+            'not_estimated': backlog_view(game)['backlog'],
+        }
 
     def _tool_delete_room(self, room: str, _arguments: dict):
         self.gm.delete(room)

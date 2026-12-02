@@ -37,7 +37,7 @@ It features:
   * Finishing the session: _Finish the session_ (under the stories) asks for a confirmation in a popup, then locks the
     room for every player: nobody can vote, add stories or change the estimates anymore, and the results take the whole
     page instead of the table (every story with its estimate and every player's vote, the total, the stories nobody
-    estimated, "Copy all"). A finished session can then be deleted, with its stories and votes, from the results
+    estimated, "Copy all"). An AI agent can finish it too (`finish_session`): the players are told so. A finished session can then be deleted, with its stories and votes, from the results
     page (after a confirmation) or by an AI agent (`delete_room`): its links stop working for every player.
   * Forgotten games are deleted: the ones nobody opened for two weeks (see `ROOM_RETENTION_DAYS`).
   * Translations _(inherited from the original project; new strings of this fork are English only and fall back to English)_
@@ -103,6 +103,7 @@ sessions), so that an AI agent such as Claude can read and prepare the stories o
 | `list_backlog` | Stories waiting to be estimated, in order |
 | `add_to_backlog` | Adds stories (`name`, optional `ref` such as `ABC-123` and `url`). Stories whose `ref` is already in the room are skipped |
 | `update_story`, `move_story`, `requeue_story`, `delete_story`, `clear_backlog` | Edit the stories, as the players can |
+| `finish_session` | Finishes the session for every player, as the button of the room does, and returns the final estimates and the stories nobody estimated |
 | `delete_room` | Deletes a room whose session is finished, with its stories and votes. Refused while the session goes on |
 | `export_stories` | The estimated stories as a Markdown table or CSV |
 
