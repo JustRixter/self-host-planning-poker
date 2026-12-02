@@ -83,6 +83,8 @@ def room_view(game: Game, room_id: str, room_link: Callable[[str], str]) -> dict
         'backlog_size': len(game.get_backlog()),
         'estimated_count': len(game.get_history()),
         'total': game.get_total() if has_points(deck) else None,
+        'finished': game.is_finished(),
+        'finished_at': game.finished_at.isoformat() + 'Z' if game.finished_at else None,
     }
 
 

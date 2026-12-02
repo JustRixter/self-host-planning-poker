@@ -86,7 +86,9 @@
     "4009": "This story is not valid: \"{{message}}\"",
     "tooManyGames": "Too many games were created from your network. Try again in {{minutes}} min, or reuse an existing game: its link keeps working.",
     "createFailed": "The game could not be created (error {{status}}).",
-    "4010": "AI agents cannot be let in: \"{{message}}\""
+    "4010": "AI agents cannot be let in: \"{{message}}\"",
+    "4012": "This session is finished: nothing can change anymore.",
+    "4013": "Only a finished session can be deleted."
   },
   "theme": {
     "toggle": "Theme: {{mode}} (click to change)",
@@ -123,7 +125,8 @@
     "addLabel": "Stories to add to the backlog, one per line, such as \"ABC-123 Login timeout\"",
     "addPlaceholder": "Add stories, one per line",
     "requeue": "Vote again on story {{number}}",
-    "refHeader": "Ref"
+    "refHeader": "Ref",
+    "finish": "Finish the session"
   },
   "departures": {
     "left": "{{names}} left",
@@ -162,5 +165,39 @@
     "requeued": "An AI agent put {{story}} back in the backlog",
     "deleted": "An AI agent deleted {{story}}",
     "cleared": "An AI agent cleared the backlog"
+  },
+  "finishSession": {
+    "title": "Finish the session?",
+    "description": "Everybody will see the results instead of the table. Nobody will be able to vote, add stories or change the estimates anymore. This cannot be undone.",
+    "estimated": "Estimated stories: {{count}}",
+    "points": "{{count}} pts",
+    "notEstimated": "Stories of the backlog not estimated: {{count}}. They stay in the list as not estimated.",
+    "agentNotice": "AI agents let in this room see that the session is finished and can read the final estimates, to write them back to your tracker.",
+    "confirm": "Finish the session",
+    "finishedToast": "The session is finished: the estimates are final."
+  },
+  "sessionResults": {
+    "finished": "Finished",
+    "title": "Results of the session",
+    "finishedAt": "Finished on {{date}}",
+    "estimatedCount": "Estimated",
+    "total": "Total",
+    "points": "{{count}} pts",
+    "notEstimatedCount": "Not estimated",
+    "estimatedTitle": "Estimated stories",
+    "empty": "No story was estimated in this session.",
+    "story": "Story",
+    "votes": "Votes",
+    "estimate": "Estimate",
+    "unnamed": "Story {{number}}",
+    "copyAll": "Copy all",
+    "copied": "Copied!",
+    "copyFailed": "Could not copy",
+    "notEstimatedTitle": "Not estimated",
+    "deleteTitle": "Delete the session",
+    "deleteHelp": "Deletes the stories and the votes from the server, for every player: the links of the room stop working. Copy the results first.",
+    "deleteMessage": "The stories and the votes of this session will be deleted from the server for every player, and the links of the room will stop working. This cannot be undone.",
+    "delete": "Delete the session",
+    "deletedToast": "The session was deleted."
   }
 }

@@ -7,7 +7,7 @@ from peewee import SqliteDatabase
 
 from gamestate.deck import Deck
 from gamestate.exceptions import GameDoesNotExistError, DeckDoesNotExistError, \
-    GameNotOngoingError
+    GameNotOngoingError, GameFinishedError, GameNotFinishedError
 from gamestate.game_manager import GameManager
 from gamestate.models import StoredGame, StoredStory, RoomAgentAccess, RoomActivity, database_proxy, create_tables
 
@@ -315,6 +315,52 @@ class GameManagerTestCase(unittest.TestCase):
         self.assertEqual(StoredStory.select().where(StoredStory.game == game_id).count(), 0)
         with self.assertRaises(GameDoesNotExistError):
             gm.get_for_stories('not-a-uuid')
+
+    def test_a_finished_session_is_stored(self):
+        gm = GameManager()
+        game_id = gm.create('Done')
+        gm.join_game(game_id, 'p1', 'Alice', False)
+        gm.add_to_backlog(game_id, [{'name': 'Login'}])
+        info, state = gm.finish(game_id)
+        self.assertTrue(info['finished'])
+        gm.leave_game(game_id, 'p1')
+
+        restarted = GameManager()
+        self.assertTrue(restarted.get_for_stories(game_id).is_finished())
+        with self.assertRaises(GameFinishedError):
+            restarted.add_to_backlog(game_id, [{'name': 'Late'}])
+        self.assertEqual(StoredStory.select().where(StoredStory.game == game_id).count(), 1)
+
+    def test_only_a_finished_game_is_deleted(self):
+        gm = GameManager()
+        game_id = gm.create('To delete')
+        gm.join_game(game_id, 'p1', 'Alice', False)
+        gm.add_to_backlog(game_id, [{'name': 'Login'}])
+        gm.enable_agent_access(game_id)
+        with self.assertRaises(GameNotFinishedError):
+            gm.delete(game_id)
+        gm.finish(game_id)
+        gm.delete(game_id)
+        self.assertNotIn(game_id, gm.games)
+        for model, column in ((StoredStory, StoredStory.game), (RoomAgentAccess, RoomAgentAccess.game),
+                              (RoomActivity, RoomActivity.game)):
+            self.assertEqual(model.select().where(column == game_id).count(), 0, model)
+        with self.assertRaises(GameDoesNotExistError):
+            gm.get_for_stories(game_id)
+
+    def test_the_column_of_the_end_of_the_session_is_added_to_an_old_database(self):
+        old_db = SqliteDatabase(':memory:')
+        old_db.execute_sql('CREATE TABLE storedgame (uuid TEXT PRIMARY KEY, name VARCHAR(255), deck VARCHAR(255))')
+        old_db.execute_sql("INSERT INTO storedgame VALUES ('5f0b8a6e3c1e4b8e9d550c5f7f2d0a11', 'Old', 'FIBONACCI')")
+        current_db = database_proxy.obj
+        database_proxy.initialize(old_db)
+        try:
+            create_tables()
+            self.assertIn('finished_at', {column.name for column in old_db.get_columns('storedgame')})
+            self.assertFalse(GameManager().get_for_stories('5f0b8a6e-3c1e-4b8e-9d55-0c5f7f2d0a11').is_finished())
+            create_tables()  # nothing to add anymore
+        finally:
+            database_proxy.initialize(current_db)
 
     def test_changing_the_deck_clears_the_stored_estimates_but_not_the_backlog(self):
         gm = GameManager()

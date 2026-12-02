@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, OnDestroy } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { map, Observable } from 'rxjs';
 import { CurrentGameService } from '../current-game.service';
 import { CardValue, decksDict, displayCardValue } from '../../model/deck';
 import { Story } from '../../model/events';
 import { copyTable } from './clipboard';
 import { parseStories } from './parse-stories';
+import { FinishSessionModalComponent } from '../finish-session-modal/finish-session-modal.component';
 
 interface StoryRow {
   id: number;
@@ -27,6 +29,7 @@ interface StoriesView {
   total: number;
   /** Adding up t-shirt sizes makes no sense */
   showPoints: boolean;
+  agentAccess: boolean;
 }
 
 /**
@@ -49,7 +52,8 @@ export class StoriesPanelComponent implements OnDestroy {
   private copyTimeout?: ReturnType<typeof setTimeout>;
 
   constructor(private currentGameService: CurrentGameService,
-              private transloco: TranslocoService) {
+              private transloco: TranslocoService,
+              private modalService: NgbModal) {
     this.view$ = currentGameService.gameInfo$.pipe(
       map((info) => {
         const deck = info ? decksDict[info.deck] : undefined;
@@ -67,7 +71,8 @@ export class StoriesPanelComponent implements OnDestroy {
           })),
           cards: deck?.values ?? [],
           total: info?.total ?? 0,
-          showPoints: !!deck && !deck.textValues
+          showPoints: !!deck && !deck.textValues,
+          agentAccess: !!info?.agentAccess
         };
       })
     );
@@ -98,6 +103,22 @@ export class StoriesPanelComponent implements OnDestroy {
     if (confirm(this.transloco.translate('stories.clearConfirm'))) {
       this.currentGameService.clearBacklog();
     }
+  }
+
+  /** Asks for a confirmation in a popup, then ends the session for everybody: they all see the results */
+  finishSession(view: StoriesView): void {
+    const modalRef = this.modalService.open(FinishSessionModalComponent, { ariaLabelledBy: 'finish-session-title' });
+    Object.assign(modalRef.componentInstance as FinishSessionModalComponent, {
+      estimatedCount: view.stories.length,
+      total: view.total,
+      showPoints: view.showPoints,
+      backlogCount: view.backlog.length,
+      agentAccess: view.agentAccess
+    });
+    modalRef.result.then(
+      (confirmed) => confirmed && this.currentGameService.finishGame(),
+      () => undefined // dismissed
+    );
   }
 
   addStories(): void {

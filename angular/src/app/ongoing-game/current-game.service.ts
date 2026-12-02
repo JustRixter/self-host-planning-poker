@@ -61,11 +61,22 @@ export class CurrentGameService {
       this.stateSubject.next(state);
     });
     this.socket.on('info', (info: GameInfo) => {
-      if (info.deck !== this.infoSubject.value?.deck) {
+      const previous = this.infoSubject.value;
+      if (info.deck !== previous?.deck) {
         // The server clears the hands when the deck changes
         this.lastPick = null;
       }
+      if (info.finished && previous && !previous.finished) {
+        this.lastPick = null; // the cards were put away
+        this.toastService.show(this.transloco.translate('finishSession.finishedToast'));
+      }
       this.infoSubject.next(info);
+    });
+    // A finished game was deleted, by a player or an AI agent: there is nothing left to show
+    this.socket.on('game_deleted', () => {
+      this.leave();
+      this.toastService.show(this.transloco.translate('sessionResults.deletedToast'));
+      this.router.navigateByUrl('/');
     });
     this.socket.on('agent_activity', (activity: AgentActivity) => this.agentActivitySubject.next(activity));
     this.socket.on('new_game', () => {
@@ -149,6 +160,14 @@ export class CurrentGameService {
   public get revealed$(): Observable<boolean> {
     return this.gameInfo$.pipe(
       map((info: GameInfo | null) => info !== null ? info.revealed : false)
+    );
+  }
+
+  /** Whether the players finished the session: the stories cannot change anymore and nobody can vote */
+  public get finished$(): Observable<boolean> {
+    return this.gameInfo$.pipe(
+      map((info: GameInfo | null) => !!info?.finished),
+      distinctUntilChanged()
     );
   }
 
@@ -301,6 +320,16 @@ export class CurrentGameService {
         this.handleError(reason);
         return null;
       });
+  }
+
+  /** Ends the session for everybody: the stories cannot change anymore */
+  public finishGame(): void {
+    this.socket.emit('finish_game', (response?: ErrorMessage) => this.handleError(response));
+  }
+
+  /** Deletes the finished game with its stories, for everybody */
+  public deleteGame(): void {
+    this.socket.emit('delete_game', (response?: ErrorMessage) => this.handleError(response));
   }
 
   public pickCard(cardValue: number | null): void {

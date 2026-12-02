@@ -9,7 +9,7 @@ from peewee import DoesNotExist, chunked
 
 from gamestate.deck import Deck
 from gamestate.exceptions import GameDoesNotExistError, DeckDoesNotExistError, GameNotOngoingError, \
-    AgentAccessDeniedError
+    AgentAccessDeniedError, GameNotFinishedError
 from gamestate.game import Game
 from gamestate.models import StoredGame, StoredStory, RoomAgentAccess, RoomActivity, database_proxy
 from gamestate.player import Player
@@ -50,6 +50,7 @@ class GameManager:
         except (ValueError, DoesNotExist):
             raise GameDoesNotExistError(f'Game {game_uuid} does not exist')
         game = Game(stored_game.name, Deck[stored_game.deck], self.__load_stories(game_uuid))
+        game.finished_at = stored_game.finished_at
         game.agent_access = RoomAgentAccess.select().where(RoomAgentAccess.game == str(game_uuid)).exists()
         return game
 
@@ -130,12 +131,18 @@ class GameManager:
         with database_proxy.atomic():
             for batch in chunked(unknown, 100):
                 RoomActivity.insert_many(batch).execute()
-            for batch in chunked(stale, 100):
+            self.__delete_rows(stale)
+        return len(stale)
+
+    @staticmethod
+    def __delete_rows(games: list[str]) -> None:
+        """Deletes games from the database, with everything that belongs to them"""
+        with database_proxy.atomic():
+            for batch in chunked(games, 100):
                 StoredStory.delete().where(StoredStory.game.in_(batch)).execute()
                 RoomAgentAccess.delete().where(RoomAgentAccess.game.in_(batch)).execute()
                 RoomActivity.delete().where(RoomActivity.game.in_(batch)).execute()
                 StoredGame.delete().where(StoredGame.uuid.in_([uuid.UUID(game) for game in batch])).execute()
-        return len(stale)
 
     @staticmethod
     def __now() -> datetime:
@@ -267,6 +274,23 @@ class GameManager:
         game.clear_backlog()
         self.__save_stories(game_uuid, game)
         return game.info()
+
+    def finish(self, game_uuid: str) -> tuple[dict, dict]:
+        """Ends the session: its stories cannot change anymore. Returns the info and the state of the game."""
+        game = self.get_for_stories(game_uuid)
+        if not game.is_finished():
+            game.finish(self.__now())
+            StoredGame.update(finished_at=game.finished_at).where(StoredGame.uuid == uuid.UUID(game_uuid)).execute()
+        return game.info(), game.state()
+
+    def delete(self, game_uuid: str) -> None:
+        """Deletes a finished game with its stories, so that they do not stay on the server. The players still in it
+        have to be told: the game is gone from memory too."""
+        game = self.get_for_stories(game_uuid)  # raises if the game does not exist
+        if not game.is_finished():
+            raise GameNotFinishedError('Only a finished session can be deleted: finish it first')
+        self.__delete_rows([str(game_uuid)])
+        self.games.pop(game_uuid, None)
 
     def reveal_cards(self, game_uuid: str) -> tuple[dict, dict]:
         game = self.__get_ongoing_game(game_uuid)

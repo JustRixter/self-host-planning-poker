@@ -38,6 +38,14 @@ class AgentAccessDeniedError(PlanningPokerException):
     code = 4010
 
 
+class GameFinishedError(PlanningPokerException):
+    code = 4012
+
+
+class GameNotFinishedError(PlanningPokerException):
+    code = 4013
+
+
 class TooManyGamesCreatedError(PlanningPokerException):
     code = 4011
 

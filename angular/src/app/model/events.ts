@@ -12,6 +12,10 @@ export interface GameInfo {
   current?: Story | HistoryEntry | null;
   /** Whether the players let AI agents in the game (through the MCP server, with its agent link) */
   agentAccess?: boolean;
+  /** The players finished the session: the stories cannot change anymore and nobody can vote */
+  finished?: boolean;
+  /** When the session was finished (ISO 8601, UTC) */
+  finishedAt?: string | null;
   playerId?: string;
   /** Sent when joining: whether the server lets games turn on the access of AI agents */
   mcpAvailable?: boolean;

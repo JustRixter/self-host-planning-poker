@@ -1,0 +1,100 @@
+:host {
+  display: block;
+  flex-grow: 1;
+}
+
+.results {
+  max-width: 60rem;
+}
+
+.status {
+  background-color: var(--app-accent-soft);
+  color: var(--app-accent-text);
+  font-weight: 600;
+}
+
+.surface {
+  background: var(--app-surface);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--app-radius-surface);
+  overflow: hidden;
+}
+
+.table {
+  --bs-table-bg: transparent;
+
+  th, td {
+    padding: .6rem .75rem;
+  }
+
+  th:first-child, td:first-child {
+    padding-left: 1.5rem;
+  }
+
+  th:last-child, td:last-child {
+    padding-right: 1.5rem;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+.index {
+  width: 3rem;
+}
+
+// Key of the issue in a tracker (ABC-123), a link to it when there is one
+.ref {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--bs-secondary-color);
+  text-decoration: none;
+}
+
+a.ref {
+  color: var(--app-accent-text);
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.vote {
+  display: inline-block;
+  font-size: .8125rem;
+  color: var(--bs-secondary-color);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 999px;
+  padding: .05rem .5rem;
+  margin: .1rem .25rem .1rem 0;
+  white-space: nowrap;
+
+  b {
+    color: var(--bs-body-color);
+  }
+}
+
+.estimate {
+  display: inline-block;
+  min-width: 2.5rem;
+  text-align: center;
+  padding: .2rem .5rem;
+  border-radius: var(--bs-border-radius-sm);
+  background-color: var(--app-accent-soft);
+  color: var(--app-accent-text);
+}
+
+.danger-zone {
+  border-color: rgba(var(--bs-danger-rgb), .35);
+}
+
+// The agent access component draws its own top border: the surface already frames it
+shpp-agent-access ::ng-deep .border-top {
+  border-top: 0 !important;
+}
+
+shpp-agent-access ::ng-deep .agent-access {
+  padding-top: .25rem;
+  padding-bottom: 1rem !important;
+}

@@ -1,14 +1,16 @@
 import unittest
+from datetime import datetime
 from unittest.mock import Mock
 
 from gamestate.deck import Deck
 from gamestate.exceptions import PlayerNotInGameError, InvalidCardValueError, StoryDoesNotExistError, \
-    InvalidStoryError
+    InvalidStoryError, GameFinishedError
 from gamestate.game import Game
 from gamestate.player import Player
 
 
-EMPTY_INFO = {'history': [], 'total': 0, 'backlog': [], 'current': None, 'agentAccess': False}
+EMPTY_INFO = {'history': [], 'total': 0, 'backlog': [], 'current': None, 'agentAccess': False, 'finished': False,
+              'finishedAt': None}
 
 
 def estimated(story_id, estimate, name='', votes=None, ref=None, url=None):
@@ -548,6 +550,31 @@ class GameTestCase(unittest.TestCase):
         self.assertEqual(game.get_history(), [])
         self.assertEqual([story['name'] for story in game.get_backlog()], ['B'])
         self.assertEqual(game.get_current_story()['name'], 'B')
+
+    def test_a_finished_session_cannot_change_its_stories_nor_vote(self):
+        game = Game('Sprint')
+        game.player_joins('p1', Player('Alice', False))
+        game.add_to_backlog([{'name': 'Login'}, {'name': 'Export'}])
+        game.player_picks('p1', 5)
+        game.reveal_hands()
+        game.finish(datetime(2026, 12, 2, 15, 30))
+
+        info = game.info()
+        self.assertEqual((info['finished'], info['finishedAt'], info['revealed']), (True, '2026-12-02T15:30:00Z', False))
+        self.assertFalse(game.get_player('p1').has_picked_card(), 'the cards are put away')
+        for change in (lambda: game.add_to_backlog([{'name': 'New'}]), lambda: game.update_story(1, name='x'),
+                       lambda: game.update_story(1, estimate=8), lambda: game.delete_story(1),
+                       lambda: game.move_story(2, 1), game.skip_story, lambda: game.requeue_story(1),
+                       game.clear_backlog, lambda: game.player_picks('p1', 3), lambda: game.set_deck(Deck.POWERS),
+                       game.reveal_hands):
+            with self.assertRaises(GameFinishedError):
+                change()
+        self.assertEqual(len(game.get_history()), 1)
+        self.assertEqual([story['name'] for story in game.get_backlog()], ['Export'])
+        game.player_picks('p1', None)  # putting a card back is harmless
+        game.set_deck(Deck.FIBONACCI)  # the same deck: nothing changes
+        game.finish(datetime(2026, 12, 3))
+        self.assertEqual(game.info()['finishedAt'], '2026-12-02T15:30:00Z', 'finishing again keeps the first time')
 
     def test_stories_can_be_restored(self):
         game = self._game_with_votes(Deck.FIBONACCI, 5)

@@ -1,4 +1,5 @@
 from peewee import Model, UUIDField, CharField, Proxy, IntegerField, FloatField, TextField, AutoField, DateTimeField
+from playhouse.migrate import SchemaMigrator, migrate
 
 database_proxy = Proxy()
 
@@ -7,6 +8,8 @@ class StoredGame(Model):
     uuid = UUIDField(primary_key=True)
     name = CharField()
     deck = CharField()
+    # When the players finished the session: its stories cannot change anymore
+    finished_at = DateTimeField(null=True)
 
     class Meta:
         database = database_proxy
@@ -55,3 +58,8 @@ class RoomActivity(Model):
 
 def create_tables():
     database_proxy.create_tables([StoredGame, StoredStory, RoomAgentAccess, RoomActivity], safe=True)
+    # Columns added after the first release: create_tables() does not add them to an existing table
+    columns = {column.name for column in database_proxy.get_columns(StoredGame._meta.table_name)}
+    if 'finished_at' not in columns:
+        migrate(SchemaMigrator.from_database(database_proxy.obj).add_column(
+            StoredGame._meta.table_name, 'finished_at', StoredGame.finished_at))
