@@ -15,7 +15,8 @@
         @if (showSummary) {
           <shpp-turn-summary class="dock" />
         }
-        @if (!showSummary) {
+        <!-- Nobody votes once the session is finished -->
+        @if (!showSummary && !finished) {
           <shpp-card-picker class="dock" />
         }
       </div>

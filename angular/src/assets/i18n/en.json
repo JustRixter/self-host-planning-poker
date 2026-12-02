@@ -86,7 +86,8 @@
     "4009": "This story is not valid: \"{{message}}\"",
     "tooManyGames": "Too many games were created from your network. Try again in {{minutes}} min, or reuse an existing game: its link keeps working.",
     "createFailed": "The game could not be created (error {{status}}).",
-    "4010": "AI agents cannot be let in: \"{{message}}\""
+    "4010": "AI agents cannot be let in: \"{{message}}\"",
+    "4012": "This session is finished: nothing can change anymore."
   },
   "theme": {
     "toggle": "Theme: {{mode}} (click to change)",
@@ -123,7 +124,11 @@
     "addLabel": "Stories to add to the backlog, one per line, such as \"ABC-123 Login timeout\"",
     "addPlaceholder": "Add stories, one per line",
     "requeue": "Vote again on story {{number}}",
-    "refHeader": "Ref"
+    "refHeader": "Ref",
+    "finish": "Finish the session",
+    "finishedTitle": "Session finished",
+    "finishedAt": "On {{date}}. The stories and their estimates cannot change anymore.",
+    "notEstimatedTitle": "Not estimated"
   },
   "departures": {
     "left": "{{names}} left",
@@ -162,5 +167,16 @@
     "requeued": "An AI agent put {{story}} back in the backlog",
     "deleted": "An AI agent deleted {{story}}",
     "cleared": "An AI agent cleared the backlog"
+  },
+  "finishSession": {
+    "title": "Finish the session?",
+    "description": "Nobody will be able to vote, add stories or change the estimates anymore, for every player of the room. This cannot be undone.",
+    "estimated": "Estimated stories: {{count}}",
+    "points": "{{count}} pts",
+    "notEstimated": "Stories of the backlog not estimated: {{count}}. They stay in the list as not estimated.",
+    "agentNotice": "AI agents let in this room learn that the session is finished, with the final estimates, to write them back to your tracker.",
+    "confirm": "Finish the session",
+    "finishedToast": "The session is finished: the estimates are final.",
+    "tableNotice": "The session is finished"
   }
 }

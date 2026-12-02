@@ -89,7 +89,7 @@ def create_game(name: str, deck: str) -> str:
     return gm.create(name, deck)
 
 
-mcp = McpServer(gm, notify_room, room_link, create_game)
+mcp = McpServer(gm, notify_room, room_link, create_game, sleep=socketio.sleep)
 
 
 def mcp_request_refused():
@@ -336,6 +336,18 @@ def disable_agent_access():
 
     info = gm.disable_agent_access(game_id)
     emit('info', info, to=game_id, json=True)
+
+
+@socketio.event
+def finish_game():
+    """Ends the session: the stories cannot change anymore. AI agents waiting for it (wait_for_finish) get the
+    final estimates."""
+    game_id = session['game_id']
+
+    info, state = gm.finish(game_id)
+    emit('state', state, to=game_id, json=True)
+    emit('info', info, to=game_id, json=True)
+    emit('new_game', to=game_id)
 
 
 @socketio.event

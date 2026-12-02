@@ -37,8 +37,10 @@ import { ContainerComponent } from '../shared/container/container.component';
 export default class OngoingGamePageComponent implements OnDestroy {
   private gameInfoSubscription: Subscription;
   private revealedSubscription: Subscription;
+  private finishedSubscription: Subscription;
 
   showSummary = false;
+  finished = false;
 
   constructor(private currentGameService: CurrentGameService,
               private titleService: Title,
@@ -48,11 +50,13 @@ export default class OngoingGamePageComponent implements OnDestroy {
       switchMap((gameInfo) => this.transloco.selectTranslate('ongoingGame.page-title', { gameName: gameInfo?.name })))
     .subscribe((translatedPageTitle) => this.titleService.setTitle(translatedPageTitle));
     this.revealedSubscription = this.currentGameService.revealed$.subscribe((revealed) => this.showSummary = revealed);
+    this.finishedSubscription = this.currentGameService.finished$.subscribe((finished) => this.finished = finished);
   }
 
   ngOnDestroy(): void {
     this.gameInfoSubscription.unsubscribe();
     this.revealedSubscription.unsubscribe();
+    this.finishedSubscription.unsubscribe();
     this.currentGameService.leave();
   }
 

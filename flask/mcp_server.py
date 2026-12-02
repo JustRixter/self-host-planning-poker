@@ -5,13 +5,14 @@ one JSON answer, without sessions or server-sent events. That is enough for tool
 which holds the games in memory.
 """
 import json
+import time
 from typing import Any, Callable, Optional
 
 from gamestate.deck import card_from_label, Deck
 from gamestate.exceptions import PlanningPokerException, InvalidCardValueError
 from gamestate.game import Game
 from gamestate.game_manager import GameManager
-from rooms_api import parse_agent_link, room_view, stories_view, backlog_view, to_markdown, to_csv
+from rooms_api import parse_agent_link, room_view, stories_view, backlog_view, finished_view, to_markdown, to_csv
 
 PROTOCOL_VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
 SERVER_INFO = {'name': 'self-host-planning-poker', 'title': 'Planning Poker', 'version': '1.0.0'}
@@ -28,13 +29,22 @@ Stories waiting to be estimated are in the backlog: the first one is estimated a
 estimate (the most picked card, the highest one on a tie) is recorded with every player's vote.
 Typical uses: fill the backlog from an issue tracker with add_to_backlog (keep the issue key in `ref` and its link
 in `url`), then after the session read list_stories and write the estimates back to the tracker.
-Stories with a low agreement or far apart votes are worth discussing again: requeue_story puts one back on top."""
+Stories with a low agreement or far apart votes are worth discussing again: requeue_story puts one back on top.
+When the team is done, a player finishes the session: its stories cannot change anymore (the tools that change them
+answer that the session is finished) and get_room says `finished`. To know when that happens, call wait_for_finish: it
+waits for the end of the session and returns the final estimates, ready to be written back to the tracker. It returns
+earlier when the session goes on for too long: call it again, or ask the user to tell you when the team is done."""
 
 ROOM_PROPERTY = {
     'type': 'string',
     'description': 'The agent link of the room: https://<server>/game/<room>?agent=<key>, copied from the room once '
                    'a player turned on "AI agent access". Optional if the URL of the server has ?room=<id>&agent=<key>.',
 }
+# Waiting for the end of a session: under the time limits of the MCP clients for a tool call (often 60 seconds)
+DEFAULT_WAIT_SECONDS = 45
+MAX_WAIT_SECONDS = 55
+WAIT_POLL_SECONDS = 1
+
 STORY_ID_PROPERTY = {'type': 'integer', 'description': 'The id of the story (not its position)'}
 
 
@@ -122,6 +132,15 @@ TOOLS = [
           {'id': STORY_ID_PROPERTY}, ['id'], destructive=True, idempotent=True),
     _tool('clear_backlog', 'Clear the backlog',
           'Removes every story of the backlog. The estimated stories are kept.', destructive=True, idempotent=True),
+    _tool('wait_for_finish', 'Wait for the end of the session',
+          'Waits until the players finish the session (at most `timeout_seconds`), then returns the final estimated '
+          'stories, the total and the stories of the backlog nobody estimated. If the session is still going on '
+          'when the time is up, returns `finished: false`: call it again to keep waiting. Returns at once if the '
+          'session is already finished.',
+          {'timeout_seconds': {'type': 'integer', 'minimum': 0, 'maximum': MAX_WAIT_SECONDS,
+                               'default': DEFAULT_WAIT_SECONDS,
+                               'description': 'How long to wait for the end of the session'}},
+          read_only=True, idempotent=True),
     _tool('export_stories', 'Export estimated stories',
           'The estimated stories as a Markdown table or as CSV, ready to paste in a document or a spreadsheet.',
           {'format': {'type': 'string', 'enum': ['markdown', 'csv'], 'default': 'markdown'}},
@@ -153,14 +172,16 @@ def _integer(arguments: dict, name: str) -> int:
 
 class McpServer:
     def __init__(self, gm: GameManager, notify: Callable[[str, dict, dict], None], room_link: Callable[[str], str],
-                 create_game: Callable[[str, str], str]):
+                 create_game: Callable[[str, str], str], sleep: Callable[[float], None] = time.sleep):
         """notify(room, info, activity) tells the players of a room that an agent changed its stories.
         activity: {'action': str, 'count'?: int, 'story'?: str}.
-        create_game(name, deck) creates a game, within the limit of the games one address can create."""
+        create_game(name, deck) creates a game, within the limit of the games one address can create.
+        sleep(seconds) waits while letting the server answer other requests (socketio.sleep under gevent)."""
         self.gm = gm
         self.notify = notify
         self.room_link = room_link
         self.create_game = create_game
+        self.sleep = sleep
 
     def handle(self, message: Any, default_room: Optional[str] = None) -> Optional[dict]:
         """Answers a JSON-RPC message, or returns None for notifications and responses (nothing to answer)"""
@@ -297,6 +318,30 @@ class McpServer:
         info = self.gm.clear_backlog(room)
         self.notify(room, info, {'action': 'cleared'})
         return {'room': room, 'backlog_size': 0}
+
+    def _tool_wait_for_finish(self, room: str, arguments: dict):
+        timeout = arguments.get('timeout_seconds', DEFAULT_WAIT_SECONDS)
+        if timeout is None:
+            timeout = DEFAULT_WAIT_SECONDS
+        if isinstance(timeout, float) and timeout.is_integer():
+            timeout = int(timeout)
+        if not isinstance(timeout, int) or isinstance(timeout, bool) or not 0 <= timeout <= MAX_WAIT_SECONDS:
+            raise ToolInputError(f'`timeout_seconds` must be an integer from 0 to {MAX_WAIT_SECONDS}')
+        deadline = time.monotonic() + timeout
+        while not self.gm.is_finished(room):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                game = self.gm.get_for_stories(room)
+                return {
+                    'room': room,
+                    'finished': False,
+                    'waited_seconds': timeout,
+                    'estimated_count': len(game.get_history()),
+                    'backlog_size': len(game.get_backlog()),
+                    'hint': 'The session is still going on: call wait_for_finish again to keep waiting.',
+                }
+            self.sleep(min(WAIT_POLL_SECONDS, remaining))
+        return finished_view(self.gm.get_for_stories(room), room)
 
     def _tool_export_stories(self, room: str, arguments: dict):
         export_format = arguments.get('format') or 'markdown'

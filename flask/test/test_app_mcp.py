@@ -287,6 +287,54 @@ class McpTestCase(unittest.TestCase):
         finally:
             self.flask_app.create_limiter = previous
 
+    def test_a_finished_session_refuses_changes_and_tells_waiting_agents(self):
+        self.call('add_to_backlog', stories=[{'name': 'Login', 'ref': 'ABC-1'}, {'name': 'Export', 'ref': 'ABC-2'}])
+        alice, _ = self.player('Alice')
+        alice.emit('pick_card', {'card': 5})
+        alice.emit('reveal_cards')
+
+        waiting = self.call('wait_for_finish', timeout_seconds=0)['structuredContent']
+        self.assertEqual((waiting['finished'], waiting['estimated_count'], waiting['backlog_size']), (False, 1, 1))
+        self.assertFalse(self.call('get_room')['structuredContent']['finished'])
+
+        alice.get_received()
+        alice.emit('finish_game')
+        received = {message['name']: message['args'] for message in alice.get_received()}
+        self.assertTrue(received['info'][0]['finished'])
+        self.assertIn('new_game', received)
+
+        room = self.call('get_room')['structuredContent']
+        self.assertTrue(room['finished'])
+        self.assertTrue(room['finished_at'].endswith('Z'))
+        refused = self.call('add_to_backlog', stories=[{'name': 'Late'}])
+        self.assertTrue(refused['isError'])
+        self.assertIn('session is finished', refused['content'][0]['text'])
+        self.assertTrue(self.call('requeue_story', id=1)['isError'])
+
+        done = self.call('wait_for_finish')['structuredContent']
+        self.assertTrue(done['finished'])
+        self.assertEqual([(story['ref'], story['estimate']) for story in done['stories']], [('ABC-1', 5)])
+        self.assertEqual([story['ref'] for story in done['not_estimated']], ['ABC-2'])
+        self.assertEqual(done['total'], 5)
+        alice.disconnect()
+
+    def test_wait_for_finish_waits_until_the_players_finish(self):
+        sleeps = []
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 3:
+                self.gm.finish(self.game_id)
+
+        previous = self.flask_app.mcp.sleep
+        self.flask_app.mcp.sleep = sleep
+        try:
+            self.assertTrue(self.call('wait_for_finish', timeout_seconds=30)['structuredContent']['finished'])
+        finally:
+            self.flask_app.mcp.sleep = previous
+        self.assertEqual(len(sleeps), 3)
+        self.assertTrue(self.call('wait_for_finish', timeout_seconds=99)['isError'])
+
     def test_create_room_is_off_with_the_mcp_server(self):
         self.flask_app.mcp_enabled = False
         response = self.rpc('tools/call', {'name': 'create_room', 'arguments': {'name': 'x'}})

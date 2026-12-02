@@ -1,0 +1,39 @@
+<ng-container *transloco="let t; read 'finishSession'">
+  <div class="modal-header">
+    <h4 class="modal-title" id="finish-session-title">{{ t('title') }}</h4>
+    <button *transloco="let b; read 'buttons'"
+            type="button" class="btn-close"
+            [attr.aria-label]="b('close')"
+            (click)="activeModal.dismiss()"></button>
+  </div>
+  <div class="modal-body">
+    <p class="mb-3">{{ t('description') }}</p>
+    <ul class="list-unstyled mb-3">
+      <li class="d-flex align-items-center gap-2 mb-1">
+        <svg class="bi text-success flex-shrink-0" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use xlink:href="assets/bootstrap-icons.svg#check2-circle"/></svg>
+        <span>
+          {{ t('estimated', { count: estimatedCount }) }}
+          @if (showPoints && estimatedCount > 0) {
+            · <span class="fw-semibold">{{ t('points', { count: total }) }}</span>
+          }
+        </span>
+      </li>
+      @if (backlogCount > 0) {
+        <li class="d-flex align-items-center gap-2 text-warning-emphasis">
+          <svg class="bi flex-shrink-0" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use xlink:href="assets/bootstrap-icons.svg#exclamation-triangle"/></svg>
+          <span>{{ t('notEstimated', { count: backlogCount }) }}</span>
+        </li>
+      }
+    </ul>
+    @if (agentAccess) {
+      <p class="small text-muted d-flex gap-2 mb-0">
+        <svg class="bi flex-shrink-0 mt-1" width="1em" height="1em" fill="currentColor" aria-hidden="true"><use xlink:href="assets/bootstrap-icons.svg#robot"/></svg>
+        <span>{{ t('agentNotice') }}</span>
+      </p>
+    }
+  </div>
+  <div class="modal-footer" *transloco="let b; read 'buttons'">
+    <button type="button" class="btn btn-outline-secondary" (click)="activeModal.dismiss()">{{ b('cancel') }}</button>
+    <button type="button" class="btn btn-danger" (click)="activeModal.close(true)" ngbAutofocus>{{ t('confirm') }}</button>
+  </div>
+</ng-container>

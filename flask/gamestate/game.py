@@ -1,11 +1,12 @@
 import copy
 from collections import Counter
+from datetime import datetime
 from typing import Optional, Union
 from urllib.parse import urlparse
 
 from gamestate.deck import Deck
 from gamestate.exceptions import PlayerNotInGameError, InvalidCardValueError, StoryDoesNotExistError, \
-    InvalidStoryError
+    InvalidStoryError, GameFinishedError
 from gamestate.player import Player
 
 MAX_STORY_NAME_LENGTH = 100
@@ -23,6 +24,9 @@ class Game:
     Stories are either waiting in the backlog (the first one is estimated next) or estimated (the history).
     Each story is a dict: {'id': int, 'name': str, 'ref': str|None, 'url': str|None}, and estimated stories
     also have 'estimate': number and 'votes': [{'player': str, 'card': number}].
+
+    Once the players finish the session, its stories cannot change anymore and nobody can vote: the estimates are
+    final, ready to be written back to the issue tracker.
     """
     def __init__(self, name: str, deck: Deck = Deck.FIBONACCI, stories: Optional[list[dict]] = None):
         self.name = name
@@ -36,6 +40,8 @@ class Game:
         self.__next_story_id = 1
         # Whether the players let AI agents in (through the MCP server, with the agent link of the game)
         self.agent_access = False
+        # When the players finished the session (UTC, without time zone), None while it goes on
+        self.finished_at: Optional[datetime] = None
         for story in stories or []:
             self.__restore(story)
 
@@ -61,6 +67,8 @@ class Game:
         self.__state.pop(uuid)
 
     def set_deck(self, deck: Deck):
+        if deck is not self.__deck:
+            self.__check_not_finished()
         existing_deck = self.__deck
         self.__deck = deck
         if existing_deck is not deck:
@@ -88,13 +96,31 @@ class Game:
     def player_picks(self, uuid: str, card: Optional[int]):
         if card is not None and card not in self.__deck.value:
             raise InvalidCardValueError(f'Card value {card} is not valid. Current deck is {self.__deck.name}')
+        if card is not None:
+            self.__check_not_finished()
         player: Player = self.get_player(uuid)
         player.set_hand(card)
+
+    # End of the session
+
+    def is_finished(self) -> bool:
+        return self.finished_at is not None
+
+    def finish(self, now: datetime) -> None:
+        """Ends the session: the stories cannot change anymore. The cards on the table are put away."""
+        if self.finished_at is None:
+            self.finished_at = now
+        self.__reset_turn()
+
+    def __check_not_finished(self) -> None:
+        if self.finished_at is not None:
+            raise GameFinishedError('This session is finished: its stories cannot change anymore')
 
     # Stories
 
     def update_story(self, story_id: int, name: Optional[str] = None, estimate: Optional[float] = None) -> None:
         """Edits the name of a story and/or the estimate of an estimated story"""
+        self.__check_not_finished()
         entry = self.__get_story(story_id)
         if estimate is not None:
             if 'estimate' not in entry:
@@ -107,6 +133,7 @@ class Game:
             entry['estimate'] = self.__number(estimate)
 
     def delete_story(self, story_id: int) -> None:
+        self.__check_not_finished()
         entry = self.__get_story(story_id)
         if entry in self.__history:
             self.__history.remove(entry)
@@ -122,6 +149,7 @@ class Game:
         do not fit in the backlog anymore. Nothing is added if one of the stories is invalid.
         Returns {'added': [ids], 'skipped': [{'name', 'ref', 'reason'}]}.
         """
+        self.__check_not_finished()
         if not isinstance(stories, list):
             raise InvalidStoryError('Stories must be a list')
         cleaned = [self.__clean_new_story(story) for story in stories]
@@ -146,6 +174,7 @@ class Game:
 
     def move_story(self, story_id: int, position: int) -> None:
         """Moves a story of the backlog to a position, starting at 1 (the next story to estimate)"""
+        self.__check_not_finished()
         entry = self.__get_backlog_story(story_id)
         if not isinstance(position, int) or isinstance(position, bool):
             raise InvalidStoryError(f'Position {position} is not a number')
@@ -155,11 +184,13 @@ class Game:
 
     def skip_story(self) -> None:
         """Sends the next story of the backlog to the end of it, to estimate it later"""
+        self.__check_not_finished()
         if self.__backlog:
             self.__backlog.append(self.__backlog.pop(0))
 
     def requeue_story(self, story_id: int) -> None:
         """Puts an estimated story back at the top of the backlog to vote on it again"""
+        self.__check_not_finished()
         entry = self.__get_story(story_id)
         if entry not in self.__history:
             raise InvalidStoryError(f'Story {story_id} is not estimated yet')
@@ -169,6 +200,7 @@ class Game:
         self.__backlog.insert(0, {'id': entry['id'], 'name': entry['name'], 'ref': entry['ref'], 'url': entry['url']})
 
     def clear_backlog(self) -> None:
+        self.__check_not_finished()
         self.__backlog.clear()
 
     def __get_story(self, story_id: int) -> dict:
@@ -294,6 +326,7 @@ class Game:
         """
         if self.__revealed:
             return
+        self.__check_not_finished()
         self.__revealed = True
         votes = self.__votes()
         estimate = self.consensus([vote['card'] for vote in votes])
@@ -319,4 +352,6 @@ class Game:
             'backlog': self.get_backlog(),
             'current': self.get_current_story(),
             'agentAccess': self.agent_access,
+            'finished': self.is_finished(),
+            'finishedAt': self.finished_at.isoformat() + 'Z' if self.finished_at else None,
         }

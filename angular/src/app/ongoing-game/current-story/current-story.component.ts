@@ -31,7 +31,8 @@ export class CurrentStoryComponent {
     this.view$ = currentGameService.gameInfo$.pipe(
       map((info) => {
         const current = info?.current;
-        if (!info || !current) {
+        // Once the session is finished, nothing is being estimated anymore
+        if (!info || !current || info.finished) {
           return null;
         }
         const estimated = 'estimate' in current;

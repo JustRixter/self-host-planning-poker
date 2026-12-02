@@ -50,6 +50,7 @@ class GameManager:
         except (ValueError, DoesNotExist):
             raise GameDoesNotExistError(f'Game {game_uuid} does not exist')
         game = Game(stored_game.name, Deck[stored_game.deck], self.__load_stories(game_uuid))
+        game.finished_at = stored_game.finished_at
         game.agent_access = RoomAgentAccess.select().where(RoomAgentAccess.game == str(game_uuid)).exists()
         return game
 
@@ -267,6 +268,22 @@ class GameManager:
         game.clear_backlog()
         self.__save_stories(game_uuid, game)
         return game.info()
+
+    def finish(self, game_uuid: str) -> tuple[dict, dict]:
+        """Ends the session: its stories cannot change anymore. Returns the info and the state of the game."""
+        game = self.get_for_stories(game_uuid)
+        if not game.is_finished():
+            game.finish(self.__now())
+            StoredGame.update(finished_at=game.finished_at).where(StoredGame.uuid == uuid.UUID(game_uuid)).execute()
+        return game.info(), game.state()
+
+    def is_finished(self, game_uuid: str) -> bool:
+        """Whether the players finished the session: cheap enough to be asked again and again by a waiting agent"""
+        game = self.games.get(game_uuid)
+        if game is not None:
+            return game.is_finished()
+        stored = StoredGame.get_or_none(StoredGame.uuid == uuid.UUID(game_uuid))
+        return stored is not None and stored.finished_at is not None
 
     def reveal_cards(self, game_uuid: str) -> tuple[dict, dict]:
         game = self.__get_ongoing_game(game_uuid)
