@@ -149,11 +149,3 @@ a.ref {
   border: 1px dashed var(--bs-border-color);
   border-radius: var(--app-radius-surface);
 }
-
-// The list sticks to the top of the screen while the page scrolls
-@media (min-width: 992px) {
-  .stories {
-    position: sticky;
-    top: 0;
-  }
-}
