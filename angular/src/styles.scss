@@ -218,6 +218,13 @@ h1, h2, h3, h4, h5, h6, .fs-4, .fs-5 {
   height: 100svh;
 }
 
+// Bootstrap's `lg` breakpoint: the content stays within the screen instead of pushing the page down
+@media (min-width: 992px) {
+  .fit-screen {
+    min-height: 0;
+  }
+}
+
 .player-name {
   max-width: 9rem;
 }

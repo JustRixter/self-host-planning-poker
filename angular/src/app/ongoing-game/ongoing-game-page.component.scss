@@ -8,7 +8,7 @@
 .dock {
   background: var(--app-surface);
   border-top: 1px solid var(--bs-border-color);
-  min-height: 220px;
+  min-height: 150px;
 }
 
 .main-column {
@@ -26,5 +26,28 @@
     width: 22rem;
     border-top: 0;
     border-left: 1px solid var(--bs-border-color);
+  }
+}
+
+// On wide screens the game fits the height of the screen: the table and the list of stories scroll on their own,
+// so that the cards to pick from always stay visible
+@media (min-width: 992px) {
+  :host,
+  .game-row,
+  .main-column {
+    min-height: 0;
+  }
+
+  shpp-card-table {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .dock {
+    flex-shrink: 0;
+  }
+
+  .stories-column {
+    overflow-y: auto;
   }
 }
