@@ -11,4 +11,6 @@ import { NavigationBarComponent } from '../../navigation-bar/navigation-bar.comp
 export class ContainerComponent {
   /** Whether the navigation bar shows the theme toggle on its own */
   @Input() themeToggle = true;
+  /** On wide screens, keep the content within the height of the screen: its parts scroll on their own */
+  @Input() fitScreen = false;
 }
